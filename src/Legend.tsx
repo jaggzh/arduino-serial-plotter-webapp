@@ -14,6 +14,9 @@ export function Legend({
   wsSend,
   setPause,
   setInterpolate,
+  allDatasetNames,
+  hiddenDatasets,
+  toggleDatasetVisibility,
 }: {
   chartRef: ChartJSOrUndefined<"line">;
   pause: boolean;
@@ -24,6 +27,9 @@ export function Legend({
   ) => void;
   setPause: (pause: boolean) => void;
   setInterpolate: (interpolate: boolean) => void;
+  allDatasetNames: string[];
+  hiddenDatasets: string[];
+  toggleDatasetVisibility: (datasetName: string) => void;
 }): React.ReactElement {
   const scrollRef = useRef<Scrollbars>(null);
 
@@ -101,9 +107,23 @@ export function Legend({
           onScroll={checkScrollArrows}
         >
           <div className="chart-names">
-            {chartRef?.data.datasets.map((dataset, i) => (
-              <LegendItem dataset={dataset} key={i} chartRef={chartRef} />
-            ))}
+            {allDatasetNames.map((datasetName, i) => {
+              const dataset = chartRef?.data.datasets.find(
+                (d) => d.label === datasetName
+              );
+              if (!dataset) {
+                return null;
+              }
+              return (
+                <LegendItem
+                  dataset={dataset}
+                  key={i}
+                  chartRef={chartRef}
+                  isHidden={hiddenDatasets.includes(datasetName)}
+                  toggleDatasetVisibility={toggleDatasetVisibility}
+                />
+              );
+            })}
           </div>
         </Scrollbars>
         {showScrollRight && (

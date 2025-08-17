@@ -8,9 +8,13 @@ import React, {
 
 import { Line } from "react-chartjs-2";
 
-import { addDataPoints, MonitorSettings, PluggableMonitor } from "./utils";
+import {
+  addDataPoints,
+  MonitorSettings,
+  PluggableMonitor,
+} from "./utils";
 import { Legend } from "./Legend";
-import { Chart, ChartData, ChartOptions } from "chart.js";
+import { Chart, ChartData, ChartOptions, ChartDataset } from "chart.js";
 import "chartjs-adapter-luxon";
 import ChartStreaming from "chartjs-plugin-streaming";
 
@@ -50,6 +54,11 @@ function _Chart(
   const [initialData] = useState<ChartData<"line">>({
     datasets: [],
   });
+  const [existingDatasetsMap, setExistingDatasetsMap] = useState<{
+    [key: string]: ChartDataset<"line">;
+  }>({});
+  const [datapointCounter, setDatapointCounter] = useState(0);
+  const [hiddenDatasets, setHiddenDatasets] = useState<string[]>([]);
 
   const [opts, setOpts] = useState<ChartOptions<"line">>({
     animation: false,
@@ -156,7 +165,8 @@ function _Chart(
     // when the connection becomes connected, need to cleanup the previous state
     if (!connected && config?.monitorUISettings?.connected) {
       // cleanup buffer state
-      worker.postMessage({ command: "cleanup" });
+      setDatapointCounter(0);
+      setExistingDatasetsMap({});
       setConnected(true);
 
       // restore the tooltips state (which match the pause state when connected)
@@ -172,7 +182,8 @@ function _Chart(
       (chartRef.current as any).options.scales.x.realtime.pause = pause;
     }
     setPause(newState);
-    worker.postMessage({ command: "cleanup" });
+    setDatapointCounter(0);
+    setExistingDatasetsMap({});
     enableTooltips(newState);
   };
 
@@ -191,6 +202,22 @@ function _Chart(
     }
   };
 
+  const toggleDatasetVisibility = (datasetName: string) => {
+    const newHiddenDatasets = hiddenDatasets.includes(datasetName)
+      ? hiddenDatasets.filter((d) => d !== datasetName)
+      : [...hiddenDatasets, datasetName];
+    setHiddenDatasets(newHiddenDatasets);
+
+    if (chartRef.current) {
+      chartRef.current.data.datasets.forEach((dataset) => {
+        if (dataset.label === datasetName) {
+          dataset.hidden = newHiddenDatasets.includes(datasetName);
+        }
+      });
+      chartRef.current.update();
+    }
+  };
+
   useImperativeHandle(ref, () => ({
     addNewData(message: string[]) {
       if (pause) {
@@ -203,21 +230,34 @@ function _Chart(
 
   useEffect(() => {
     const addData = (event: MessageEvent<any>) => {
-      addDataPoints(
+      const {
+        datapointCounter: newDatapointCounter,
+        existingDatasetsMap: newExistingDatasetsMap,
+      } = addDataPoints(
         event.data,
         chartRef.current,
         opts,
         cubicInterpolationMode,
         dataPointThreshold,
-        setForceUpdate
+        setForceUpdate,
+        existingDatasetsMap,
+        datapointCounter
       );
+      setDatapointCounter(newDatapointCounter);
+      setExistingDatasetsMap(newExistingDatasetsMap);
     };
     worker.addEventListener("message", addData);
 
     return () => {
       worker.removeEventListener("message", addData);
     };
-  }, [cubicInterpolationMode, opts, dataPointThreshold]);
+  }, [
+    cubicInterpolationMode,
+    opts,
+    dataPointThreshold,
+    datapointCounter,
+    existingDatasetsMap,
+  ]);
 
   return (
     <>
@@ -230,6 +270,9 @@ function _Chart(
           wsSend={wsSend}
           setPause={togglePause}
           setInterpolate={setInterpolate}
+          allDatasetNames={Object.keys(existingDatasetsMap)}
+          hiddenDatasets={hiddenDatasets}
+          toggleDatasetVisibility={toggleDatasetVisibility}
         />
         <div className="canvas-container">
           <Line data={initialData} ref={chartRef as any} options={opts} />

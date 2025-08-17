@@ -89,29 +89,19 @@ export namespace PluggableMonitor {
   }
 }
 
-const lineColors = [
-  "#0072B2",
-  "#D55E00",
-  "#009E73",
-  "#E69F00",
-  "#CC79A7",
-  "#56B4E9",
-  "#F0E442",
-  "#95A5A6",
-];
-
-let existingDatasetsMap: {
-  [key: string]: ChartDataset<"line">;
-} = {};
-
-export const resetExistingDatasetsMap = () => {
-  existingDatasetsMap = {};
-};
-export const resetDatapointCounter = () => {
-  datapointCounter = 0;
-};
-
-export let datapointCounter = 0;
+/* eslint-disable no-bitwise */
+function stringToColor(str: string) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  let color = "#";
+  for (let i = 0; i < 3; i++) {
+    const value = (hash >> (i * 8)) & 0xff;
+    color += `00${value.toString(16)}`.substr(-2);
+  }
+  return color;
+}
 
 export const addDataPoints = (
   parsedMessages: {
@@ -122,10 +112,14 @@ export const addDataPoints = (
   opts: ChartOptions<"line">,
   cubicInterpolationMode: "default" | "monotone",
   dataPointThreshold: number,
-  setForceUpdate: React.Dispatch<any>
+  setForceUpdate: React.Dispatch<any>,
+  existingDatasetsMap: {
+    [key: string]: ChartDataset<"line">;
+  },
+  datapointCounter: number
 ) => {
   if (!chart) {
-    return;
+    return { datapointCounter, existingDatasetsMap };
   }
 
   // if the chart has been crated, can add data to it
@@ -135,36 +129,35 @@ export const addDataPoints = (
     const existingDatasetNames = Object.keys(existingDatasetsMap);
 
     // add missing datasets to the chart
-    existingDatasetNames.length < 8 &&
-      datasetNames.forEach((datasetName) => {
-        if (
-          !existingDatasetNames.includes(datasetName) &&
-          existingDatasetNames.length < 8
-        ) {
-          const newDataset = {
-            data: [],
-            label: datasetName,
-            borderColor: lineColors[existingDatasetNames.length],
-            backgroundColor: lineColors[existingDatasetNames.length],
-            borderWidth: 1,
-            pointRadius: 0,
-            cubicInterpolationMode,
-          };
+    datasetNames.forEach((datasetName) => {
+      if (!existingDatasetNames.includes(datasetName)) {
+        const color = stringToColor(datasetName);
+        const newDataset = {
+          data: [],
+          label: datasetName,
+          borderColor: color,
+          backgroundColor: color,
+          borderWidth: 1,
+          pointRadius: 0,
+          cubicInterpolationMode,
+        };
 
-          existingDatasetsMap[datasetName] = newDataset;
-          chart.data.datasets.push(newDataset);
-          existingDatasetNames.push(datasetName);
+        existingDatasetsMap[datasetName] = newDataset;
+        chart.data.datasets.push(newDataset);
+        existingDatasetNames.push(datasetName);
 
-          // used to force a re-render in the parent component
-          setForceUpdate(existingDatasetNames.length);
-        }
-      });
+        // used to force a re-render in the parent component
+        setForceUpdate(existingDatasetNames.length);
+      }
+    });
 
     // iterate every parsedLine, adding each variable to the corrisponding variable in the dataset
     // if a dataset has not variable in the line, fill it with and empty value
     parsedLines.forEach((parsedLine) => {
       const xAxis =
-        opts.scales!.x?.type === "realtime" ? Date.now() : datapointCounter++;
+        opts.scales!.x?.type === "realtime"
+          ? Date.now()
+          : datapointCounter++;
 
       // add empty values to datasets that are missing in the parsedLine
       Object.keys(existingDatasetsMap).forEach((datasetName) => {
@@ -204,4 +197,5 @@ export const addDataPoints = (
     }
     chart.update();
   }
+  return { datapointCounter, existingDatasetsMap };
 };

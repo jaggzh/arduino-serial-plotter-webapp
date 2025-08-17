@@ -1,7 +1,6 @@
 {
   "name": "arduino-serial-plotter-webapp",
   "version": "0.2.0",
-  "dependencies": {},
   "license": "AGPL",
   "scripts": {
     "start": "react-scripts start",
@@ -51,7 +50,6 @@
     "eslint-plugin-prettier": "^4.0.0",
     "jest": "^26.6.0",
     "luxon": "^2.1.0",
-    "node-sass": "^6.0.1",
     "prettier": "^2.4.1",
     "react": "^17.0.2",
     "react-aria": "^3.0.0",

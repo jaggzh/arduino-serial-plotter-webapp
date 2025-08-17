@@ -1,5 +1,5 @@
 import { ChartDataset } from "chart.js";
-import React, { useState, CSSProperties } from "react";
+import React, { CSSProperties } from "react";
 import { ChartJSOrUndefined } from "react-chartjs-2/dist/types";
 
 import checkmark from "./images/checkmark.svg";
@@ -7,15 +7,19 @@ import checkmark from "./images/checkmark.svg";
 export function LegendItem({
   dataset,
   chartRef,
+  isHidden,
+  toggleDatasetVisibility,
 }: {
   dataset: ChartDataset<"line">;
   chartRef: ChartJSOrUndefined<"line">;
+  isHidden: boolean;
+  toggleDatasetVisibility: (datasetName: string) => void;
 }): React.ReactElement {
-  const [visible, setVisible] = useState(!dataset.hidden);
-
   if (!dataset) {
     return <></>;
   }
+
+  const visible = !isHidden;
 
   const bgColor = visible ? dataset.borderColor!.toString() : "";
   const style: CSSProperties = {
@@ -26,14 +30,7 @@ export function LegendItem({
   return (
     <label
       onClick={() => {
-        if (visible) {
-          dataset.hidden = true;
-          setVisible(false);
-        } else {
-          dataset.hidden = false;
-          setVisible(true);
-        }
-        chartRef?.update();
+        toggleDatasetVisibility(dataset.label!);
       }}
     >
       <span style={style} className="checkbox">
